@@ -140,6 +140,7 @@ function Slot({
 function useBlockProps(block: Block) {
   const { state, dispatch, issuesByBlock } = useEditor();
   const debug = useDebugView();
+  const [suppressTitle, setSuppressTitle] = useState(false);
   const issues = issuesByBlock.get(block.id) ?? [];
   const debugClass = `${debug.active.has(block.id) ? 'sim-active' : ''} ${debug.breakpoints.has(block.id) ? 'has-breakpoint' : ''}`;
   return {
@@ -147,6 +148,8 @@ function useBlockProps(block: Block) {
     selected: state.selected === block.id || state.extra.includes(block.id),
     issues,
     hasError: issues.some((i) => i.severity === 'error'),
+    suppressTitle,
+    setSuppressTitle,
     handlers: {
       'data-block-id': block.id,
       draggable: true,
@@ -216,13 +219,20 @@ function useBlockProps(block: Block) {
 function IssueBadge({
   blockId,
   issues,
+  onActiveChange,
 }: {
   blockId: string;
   issues: { severity: string; message: string }[];
+  onActiveChange?: (active: boolean) => void;
 }) {
   const { dispatch } = useEditor();
   const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    onActiveChange?.(issues.length > 0 && (hovered || pinned));
+  }, [issues.length, hovered, pinned, onActiveChange]);
 
   useEffect(() => {
     if (!pinned) return;
@@ -247,7 +257,16 @@ function IssueBadge({
   return (
     <span
       ref={wrapRef}
+      title=""
       className={`issue-badge-wrap ${pinned ? 'pinned' : ''}`}
+      onMouseEnter={() => {
+        setHovered(true);
+        onActiveChange?.(true);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        onActiveChange?.(pinned);
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -346,7 +365,8 @@ function HubRow({ block, plug }: { block: Block; plug: Plug }) {
 
 function BlockTile({ block }: { block: Block }) {
   const { state, dispatch } = useEditor();
-  const { selected, issues, hasError, handlers, debugClass } = useBlockProps(block);
+  const { selected, issues, hasError, handlers, debugClass, suppressTitle, setSuppressTitle } =
+    useBlockProps(block);
   const myBlock =
     block.kind === 'myBlock' ? state.program.myBlocks.find((m) => m.id === block.ref) : undefined;
   const label = myBlock?.name ?? blockName(block);
@@ -378,11 +398,11 @@ function BlockTile({ block }: { block: Block }) {
             : t('{label} block', { label })
         }
         aria-pressed={selected}
-        title={label}
+        title={suppressTitle ? undefined : label}
         className={`block cat-${categoryOf(block)} kind-${block.kind} ${selected ? 'selected' : ''} ${hasError ? 'has-error' : ''} ${debugClass}`}
         onDoubleClick={() => myBlock && dispatch({ type: 'openTab', tab: myBlock.id })}
       >
-        <IssueBadge blockId={block.id} issues={issues} />
+        <IssueBadge blockId={block.id} issues={issues} onActiveChange={setSuppressTitle} />
         <div className="block-top">
           <div className="block-icon">
             <img src={iconUrl(iconOf(block), 32)} alt="" draggable={false} />
@@ -452,7 +472,8 @@ function loopCapContent(block: LoopBlock) {
 }
 
 function LoopView({ block, root }: { block: LoopBlock; root: string }) {
-  const { selected, issues, handlers, debugClass } = useBlockProps(block);
+  const { selected, issues, handlers, debugClass, suppressTitle, setSuppressTitle } =
+    useBlockProps(block);
   const plugs = plugsOf(block);
   const beam = sequenceBeam(block.body);
   return (
@@ -461,9 +482,9 @@ function LoopView({ block, root }: { block: LoopBlock; root: string }) {
       role="group"
       aria-label={t('Loop')}
       className={`loop ${selected ? 'selected' : ''} ${debugClass}`}
-      title={t('Loop')}
+      title={suppressTitle ? undefined : t('Loop')}
     >
-      <IssueBadge blockId={block.id} issues={issues} />
+      <IssueBadge blockId={block.id} issues={issues} onActiveChange={setSuppressTitle} />
       <div className="loop-cap" />
       <Sequence seqRef={{ root, parent: block.id, branch: 'body' }} blocks={block.body} />
       <div className="loop-cap end" style={{ paddingTop: beam - 12 }}>
@@ -481,7 +502,8 @@ function LoopView({ block, root }: { block: LoopBlock; root: string }) {
 }
 
 function SwitchView({ block, root }: { block: SwitchBlock; root: string }) {
-  const { selected, issues, handlers, debugClass } = useBlockProps(block);
+  const { selected, issues, handlers, debugClass, suppressTitle, setSuppressTitle } =
+    useBlockProps(block);
   const plugs = plugsOf(block);
   // Value switches have one branch per case; others a true and a false branch.
   const branches: {
@@ -528,9 +550,9 @@ function SwitchView({ block, root }: { block: SwitchBlock; root: string }) {
         condition: conditionText(block.condition),
       })}
       className={`switch ${selected ? 'selected' : ''} ${debugClass}`}
-      title={t('Switch')}
+      title={suppressTitle ? undefined : t('Switch')}
     >
-      <IssueBadge blockId={block.id} issues={issues} />
+      <IssueBadge blockId={block.id} issues={issues} onActiveChange={setSuppressTitle} />
       <div className="switch-bar" style={{ paddingTop: 4 + topBeam - 16 }}>
         <div className="switch-cond" title={conditionText(block.condition)}>
           <img src={iconUrl(CONDITION_ICONS[block.condition.source])} alt="" />

@@ -695,11 +695,12 @@ textarea,
   left: 50%;
   top: 50%;
   width: 6px;
-  height: 46px;
-  margin: -23px 0 0 -3px;
+  height: 130px;
+  margin: -65px 0 0 -3px;
   border-radius: 3px;
   background: var(--selection);
-  box-shadow: 0 0 6px #6ea7ff;
+  box-shadow: 0 0 8px #6ea7ff;
+  z-index: 5;
 }
 
 .slot.last.drop-target::after {
