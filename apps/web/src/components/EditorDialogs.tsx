@@ -217,7 +217,7 @@ export function WireDialog({ onClose }: { onClose(): void }) {
                 dispatch({ type: 'edit', update: () => next });
                 onClose();
               } catch (e) {
-                setError(e instanceof Error ? e.message : String(e));
+                setError(translateMessage(e instanceof Error ? e.message : String(e)));
               }
             }}
           >

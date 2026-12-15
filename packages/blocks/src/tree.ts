@@ -1,4 +1,4 @@
-import type { Block, Program } from './model.js';
+import type { Block, FloatingBlock, Program } from './model.js';
 import { findPlug } from './plugs.js';
 
 /** Which nested sequence of a container block. */
@@ -71,7 +71,30 @@ export function roots(program: Program): { root: string; blocks: Block[] }[] {
   ];
 }
 
+const FLOAT_PREFIX = 'float:';
+
+/** True when `root` refers to a free-floating block on the canvas. */
+export function isFloatingRoot(root: string): boolean {
+  return root.startsWith(FLOAT_PREFIX);
+}
+
+/** Root id of a free-floating block on the canvas. */
+export function floatingRoot(id: string): string {
+  return `${FLOAT_PREFIX}${id}`;
+}
+
+/** All unconnected blocks placed freely on the canvas. */
+export function floatingOf(program: Program): FloatingBlock[] {
+  return program.floating ?? [];
+}
+
 function rootBlocks(program: Program, root: string): Block[] {
+  if (isFloatingRoot(root)) {
+    const id = root.slice(FLOAT_PREFIX.length);
+    const item = floatingOf(program).find((f) => f.block.id === id);
+    if (!item) throw new Error(`Unknown floating block ${id}`);
+    return [item.block];
+  }
   const lane = laneOf(root);
   if (lane === 0) return program.body;
   if (lane !== null) {
@@ -85,6 +108,18 @@ function rootBlocks(program: Program, root: string): Block[] {
 }
 
 function withRoot(program: Program, root: string, blocks: Block[]): Program {
+  if (isFloatingRoot(root)) {
+    const id = root.slice(FLOAT_PREFIX.length);
+    if (blocks.length === 0) {
+      return { ...program, floating: floatingOf(program).filter((f) => f.block.id !== id) };
+    }
+    return {
+      ...program,
+      floating: floatingOf(program).map((f) =>
+        f.block.id === id ? { ...f, block: blocks[0]! } : f,
+      ),
+    };
+  }
   const lane = laneOf(root);
   if (lane === 0) return { ...program, body: blocks };
   if (lane !== null) {
@@ -178,7 +213,7 @@ function findIn(
   return null;
 }
 
-/** Finds a block anywhere in the program. */
+/** Finds a block anywhere in the program (connected beams or floating). */
 export function findBlock(
   program: Program,
   id: string,
@@ -189,6 +224,16 @@ export function findBlock(
       return {
         block: found.block,
         ref: { root: r.root, parent: found.parent, branch: found.branch },
+        index: found.index,
+      };
+    }
+  }
+  for (const item of floatingOf(program)) {
+    const found = findIn([item.block], id);
+    if (found) {
+      return {
+        block: found.block,
+        ref: { root: floatingRoot(item.block.id), parent: found.parent, branch: found.branch },
         index: found.index,
       };
     }
@@ -279,4 +324,42 @@ export function moveBlock(program: Program, id: string, ref: SeqRef, index: numb
     found.ref.branch === ref.branch;
   const target = sameSequence && found.index < index ? index - 1 : index;
   return insertBlock(detachBlock(program, id), ref, target, found.block);
+}
+
+/** Adds a new unconnected block at `(x, y)` on `tab`. */
+export function addFloatingBlock(
+  program: Program,
+  tab: string,
+  x: number,
+  y: number,
+  block: Block,
+): Program {
+  return {
+    ...program,
+    floating: [...floatingOf(program), { tab, x, y, block }],
+  };
+}
+
+/**
+ * Detaches a block from a beam (or moves an already floating block) to `(x, y)`
+ * on the canvas, dropping any wires attached to it.
+ */
+export function floatBlock(
+  program: Program,
+  id: string,
+  tab: string,
+  x: number,
+  y: number,
+): Program {
+  const existing = floatingOf(program).find((f) => f.block.id === id);
+  if (existing) {
+    if (existing.tab === tab && existing.x === x && existing.y === y) return program;
+    return {
+      ...program,
+      floating: floatingOf(program).map((f) => (f.block.id === id ? { ...f, tab, x, y } : f)),
+    };
+  }
+  const found = findBlock(program, id);
+  if (!found) return program;
+  return pruneWires(addFloatingBlock(detachBlock(program, id), tab, x, y, found.block));
 }

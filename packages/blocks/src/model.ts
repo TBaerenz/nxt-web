@@ -398,6 +398,16 @@ export interface CanvasComment {
   text: string;
 }
 
+/** An unconnected block placed freely on the canvas (ignored when running). */
+export interface FloatingBlock {
+  /** Tab it belongs to: "main" or a My Block id. */
+  tab: string;
+  /** Position in canvas pixels (unzoomed). */
+  x: number;
+  y: number;
+  block: Block;
+}
+
 export interface Program {
   name: string;
   variables: VariableDefinition[];
@@ -409,4 +419,6 @@ export interface Program {
   wires: Wire[];
   /** Notes on the canvas. Optional: older projects have none. */
   comments?: CanvasComment[];
+  /** Unconnected blocks placed freely on the canvas (not executed). */
+  floating?: FloatingBlock[];
 }

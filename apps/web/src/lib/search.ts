@@ -1,4 +1,4 @@
-import { roots, walk, type Block, type Program } from '@nxt/blocks';
+import { floatingOf, roots, walk, type Block, type Program } from '@nxt/blocks';
 import { blockSummary } from './summary';
 import { blockName, t } from './i18n';
 
@@ -61,6 +61,23 @@ export function searchProgram(program: Program, query: string): SearchHit[] {
       const name = 'name' in b && typeof b.name === 'string' ? b.name : null;
       if (name)
         usesOf.set(name, [...(usesOf.get(name) ?? []), { id: b.id, tab: tabOfRoot(r.root) }]);
+    });
+  }
+  for (const f of floatingOf(program)) {
+    const where = t('unconnected');
+    walk([f.block], (b) => {
+      const label = blockName(b);
+      const summary = blockSummary(b);
+      const text = `${label} ${b.kind} ${summary} ${settingsText(b)}`.toLowerCase();
+      if (text.includes(q)) {
+        blockHits.push({
+          kind: 'block',
+          blockId: b.id,
+          tab: f.tab,
+          title: label,
+          detail: `${summary} · ${where}`,
+        });
+      }
     });
   }
   for (const v of program.variables) {

@@ -162,6 +162,27 @@ describe('interface translations', () => {
     } finally {
       setLanguage('en');
     }
+    setLanguage('de');
+    try {
+      expect(translateMessage('This block never runs: the loop before it repeats forever.')).toBe(
+        'Dieser Block läuft nie: Die Schleife davor wiederholt sich endlos.',
+      );
+      expect(
+        translateMessage(
+          "Port 1 is already used as a touch sensor; it can't also be a light sensor (floodlight on).",
+        ),
+      ).toBe(
+        'Anschluss 1 wird bereits als Berührungssensor verwendet; er kann nicht gleichzeitig ein Lichtsensor (Lampe an) sein.',
+      );
+      expect(translateMessage("A yes/no plug can't connect to a number plug.")).toBe(
+        'Ein Ja/Nein-Anschluss kann nicht mit einem Zahl-Anschluss verbunden werden.',
+      );
+      expect(translateMessage('Motor A is used on 2 beams at once; they will fight over it.')).toBe(
+        'Motor A wird auf 2 Balken gleichzeitig verwendet; sie kämpfen um ihn.',
+      );
+    } finally {
+      setLanguage('en');
+    }
   });
 });
 

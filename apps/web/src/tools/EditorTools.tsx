@@ -2,6 +2,7 @@ import { checkProgram, findBlock, updateBlock } from '@nxt/blocks';
 import { useMemo, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { useEditor } from '../editor/EditorContext';
+import { NumberInput } from '../components/fields';
 import { iconUrl } from '../lib/icons';
 import { degreesForDistance, degreesForTurn, loadRobot, WHEEL_PRESETS } from '../lib/robot';
 import { blockName, mark, t, translateMessage, tx } from '../lib/i18n';
@@ -178,14 +179,7 @@ export function CalculatorDialog({
     });
   };
   const num = (v: number, set: (n: number) => void, label: string, step = 1) => (
-    <input
-      className="num-input"
-      type="number"
-      step={step}
-      aria-label={t(label)}
-      value={v}
-      onChange={(e) => !Number.isNaN(e.target.valueAsNumber) && set(e.target.valueAsNumber)}
-    />
+    <NumberInput value={v} onChange={set} label={label} step={step} />
   );
   return (
     <Dialog

@@ -50,6 +50,103 @@ describe('tree operations', () => {
     const p = program(outer);
     expect(moveBlock(p, outer.id, { root: 'main', parent: outer.id, branch: 'body' }, 0)).toBe(p);
   });
+
+  it('adds, repositions, floats, updates, reconnects, and ignores floating blocks in execution', async () => {
+    const { addFloatingBlock, checkProgram, floatBlock, floatingOf } = await import('./index.js');
+
+    const badMove = { ...createBlock('move'), ports: [] } as Block;
+    let p = addFloatingBlock(program(createBlock('sound')), 'main', 120, 240, badMove);
+    expect(floatingOf(p)).toHaveLength(1);
+    expect(findBlock(p, badMove.id)?.ref.parent).toBeNull();
+
+    // Validation, program checker, and lowering ignore unconnected blocks.
+    expect(validateProgram(p)).toEqual([]);
+    expect(checkProgram(p)).toEqual([]);
+    expect(lowerProgram(p).main).toHaveLength(1);
+
+    // Reposition existing floating block.
+    p = floatBlock(p, badMove.id, 'main', 300, 180);
+    expect(floatingOf(p)[0]).toMatchObject({ tab: 'main', x: 300, y: 180 });
+
+    // Update a floating block in place.
+    p = updateBlock(p, badMove.id, (b) => (b.kind === 'move' ? { ...b, ports: ['B', 'C'] } : b));
+    expect(findBlock(p, badMove.id)?.block).toMatchObject({ kind: 'move', ports: ['B', 'C'] });
+
+    // Connect a floating block back onto the main beam.
+    p = moveBlock(p, badMove.id, MAIN, 1);
+    expect(floatingOf(p)).toHaveLength(0);
+    expect(p.body.map((b) => b.id)).toContain(badMove.id);
+
+    // Detaching a connected block with wires floats it and prunes its wires.
+    const c = createBlock('constant');
+    const s = createBlock('sound');
+    p = {
+      ...program(c, s),
+      wires: [
+        { id: 'w1', from: { block: c.id, plug: 'value' }, to: { block: s.id, plug: 'volume' } },
+      ],
+    };
+    p = floatBlock(p, s.id, 'main', 200, 100);
+    expect(p.body.map((b) => b.id)).toEqual([c.id]);
+    expect(floatingOf(p)).toHaveLength(1);
+    expect(p.wires).toEqual([]);
+
+    // Remove floating block.
+    p = removeBlock(p, s.id);
+    expect(floatingOf(p)).toHaveLength(0);
+  });
+
+  it('moves and floats multiple selected blocks together', async () => {
+    const { floatBlocks, floatingOf, moveBlocks } = await import('./index.js');
+    const [a, b, c, d] = [
+      createBlock('move'),
+      createBlock('sound'),
+      createBlock('wait'),
+      createBlock('display'),
+    ];
+    let p = program(a, b, c, d);
+
+    // Move non-contiguous [a, c] after d -> [b, d, a, c].
+    p = moveBlocks(p, [a.id, c.id], MAIN, 4);
+    expect(p.body.map((x) => x.id)).toEqual([b.id, d.id, a.id, c.id]);
+
+    // Move [d, c] back to the start -> [d, c, b, a].
+    p = moveBlocks(p, [d.id, c.id], MAIN, 0);
+    expect(p.body.map((x) => x.id)).toEqual([d.id, c.id, b.id, a.id]);
+
+    // Float [d, b] onto the canvas with distinct positions.
+    p = floatBlocks(
+      p,
+      [
+        { id: d.id, x: 50, y: 120 },
+        { id: b.id, x: 160, y: 120 },
+      ],
+      'main',
+    );
+    expect(p.body.map((x) => x.id)).toEqual([c.id, a.id]);
+    expect(floatingOf(p).map((f) => ({ id: f.block.id, x: f.x, y: f.y }))).toEqual([
+      { id: d.id, x: 50, y: 120 },
+      { id: b.id, x: 160, y: 120 },
+    ]);
+
+    // Reposition both floating blocks together, then reconnect both to the end of MAIN.
+    p = floatBlocks(
+      p,
+      [
+        { id: d.id, x: 90, y: 200 },
+        { id: b.id, x: 200, y: 200 },
+      ],
+      'main',
+    );
+    expect(floatingOf(p).map((f) => ({ id: f.block.id, x: f.x, y: f.y }))).toEqual([
+      { id: d.id, x: 90, y: 200 },
+      { id: b.id, x: 200, y: 200 },
+    ]);
+
+    p = moveBlocks(p, [d.id, b.id], MAIN, 2);
+    expect(floatingOf(p)).toHaveLength(0);
+    expect(p.body.map((x) => x.id)).toEqual([c.id, a.id, d.id, b.id]);
+  });
 });
 
 describe('validation', () => {

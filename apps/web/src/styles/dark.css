@@ -250,6 +250,29 @@
 [data-theme='dark'] .issue-line button {
   color: #8ab4ff;
 }
+[data-theme='dark'] .issue-tooltip {
+  background: #3d2222;
+  border-color: #a83c3c;
+  color: var(--text);
+}
+[data-theme='dark'] .issue-tooltip.warning {
+  background: #3d351e;
+  border-color: #9b7a24;
+}
+[data-theme='dark'] .issue-tooltip-line + .issue-tooltip-line {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+[data-theme='dark'] .issue-line.flash {
+  animation-name: issue-flash-dark;
+}
+@keyframes issue-flash-dark {
+  from {
+    background: #615221;
+  }
+  to {
+    background: transparent;
+  }
+}
 
 /* Dialogs and controls */
 [data-theme='dark'] .dialog-backdrop {

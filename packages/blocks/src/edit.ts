@@ -5,6 +5,7 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 import {
   childSequences,
   findBlock,
+  floatingOf,
   insertBlock,
   isWithin,
   pruneWires,
@@ -30,6 +31,13 @@ export function topSelected(program: Program, ids: readonly string[]): Block[] {
   const result: Block[] = [];
   for (const r of roots(program)) {
     walk(r.blocks, (b) => {
+      if (set.has(b.id) && !ids.some((other) => other !== b.id && isWithin(program, b.id, other))) {
+        result.push(b);
+      }
+    });
+  }
+  for (const f of floatingOf(program)) {
+    walk([f.block], (b) => {
       if (set.has(b.id) && !ids.some((other) => other !== b.id && isWithin(program, b.id, other))) {
         result.push(b);
       }
@@ -108,18 +116,102 @@ export function removeBlocks(program: Program, ids: readonly string[]): Program 
   return pruneWires(next);
 }
 
+/** Moves several blocks (in program order) to `index` in `ref`. */
+export function moveBlocks(
+  program: Program,
+  ids: readonly string[],
+  ref: SeqRef,
+  index: number,
+): Program {
+  const blocks = topSelected(program, ids);
+  if (blocks.length === 0) return program;
+  if (ref.parent !== null && blocks.some((b) => isWithin(program, ref.parent!, b.id))) {
+    return program;
+  }
+  let before = 0;
+  for (const b of blocks) {
+    const found = findBlock(program, b.id);
+    if (
+      found &&
+      found.ref.root === ref.root &&
+      found.ref.parent === ref.parent &&
+      found.ref.branch === ref.branch &&
+      found.index < index
+    ) {
+      before++;
+    }
+  }
+  let next = program;
+  for (const b of blocks) {
+    const found = findBlock(next, b.id);
+    if (found) {
+      next = updateSequence(next, found.ref, (seq) => seq.filter((x) => x.id !== b.id));
+    }
+  }
+  const target = Math.max(0, index - before);
+  blocks.forEach((b, i) => {
+    next = insertBlock(next, ref, target + i, b);
+  });
+  return next;
+}
+
+/**
+ * Detaches or repositions several blocks onto `(x, y)` on `tab` of the canvas,
+ * dropping any wires attached to detached blocks.
+ */
+export function floatBlocks(
+  program: Program,
+  items: readonly { id: string; x: number; y: number }[],
+  tab: string,
+): Program {
+  const pos = new Map(items.map((item) => [item.id, item]));
+  const blocks = topSelected(
+    program,
+    items.map((item) => item.id),
+  );
+  if (blocks.length === 0) return program;
+  let next = program;
+  let detached = false;
+  for (const b of blocks) {
+    const p = pos.get(b.id)!;
+    const x = Math.max(0, Math.round(p.x));
+    const y = Math.max(0, Math.round(p.y));
+    const existing = floatingOf(next).find((f) => f.block.id === b.id);
+    if (existing) {
+      if (existing.tab !== tab || existing.x !== x || existing.y !== y) {
+        next = {
+          ...next,
+          floating: floatingOf(next).map((f) => (f.block.id === b.id ? { ...f, tab, x, y } : f)),
+        };
+      }
+      continue;
+    }
+    const found = findBlock(next, b.id);
+    if (!found) continue;
+    next = updateSequence(next, found.ref, (seq) => seq.filter((s) => s.id !== b.id));
+    next = {
+      ...next,
+      floating: [...floatingOf(next), { tab, x, y, block: found.block }],
+    };
+    detached = true;
+  }
+  return detached ? pruneWires(next) : next;
+}
+
 /** Every block by id, with its JSON (children left out) to spot changes. */
 function blockIndex(program: Program): Map<string, { block: Block; json: string }> {
   const map = new Map<string, { block: Block; json: string }>();
-  for (const r of roots(program)) {
-    walk(r.blocks, (b) => {
+  const addBlocks = (blocks: readonly Block[]) => {
+    walk(blocks, (b) => {
       const shallow: Record<string, unknown> = { ...b };
       for (const c of childSequences(b))
         delete shallow[c.branch.startsWith('case:') ? 'cases' : c.branch];
       if (b.kind === 'switch' && b.cases) shallow['cases'] = b.cases.map((c) => c.value);
       map.set(b.id, { block: b, json: JSON.stringify(shallow) });
     });
-  }
+  };
+  for (const r of roots(program)) addBlocks(r.blocks);
+  for (const f of floatingOf(program)) addBlocks([f.block]);
   return map;
 }
 
@@ -203,6 +295,9 @@ export function syncMyBlockParams(program: Program): Program {
     body: fix(program.body),
     parallel: program.parallel.map(fix),
     myBlocks: program.myBlocks.map((m) => ({ ...m, body: fix(m.body) })),
+    ...(program.floating
+      ? { floating: program.floating.map((f) => ({ ...f, block: fix([f.block])[0]! })) }
+      : {}),
   };
   return changed ? pruneWires(next) : program;
 }

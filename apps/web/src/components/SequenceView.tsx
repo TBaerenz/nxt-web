@@ -5,9 +5,10 @@ import {
   iconOf,
   insertBlock,
   isWithin,
-  moveBlock,
+  moveBlocks,
   PALETTE,
   plugsOf,
+  topSelected,
   updateBlock,
   type Block,
   type LoopBlock,
@@ -15,9 +16,17 @@ import {
   type SeqRef,
   type SwitchBlock,
 } from '@nxt/blocks';
-import { Fragment, useState, type MouseEvent } from 'react';
-import { currentDrag, endDrag, startDrag } from '../editor/drag';
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  buildDragGhost,
+  currentDrag,
+  endDrag,
+  hideNativeDragImage,
+  startDrag,
+  startDragOverlay,
+} from '../editor/drag';
 import { useEditor } from '../editor/EditorContext';
+import { selectedIds } from '../editor/store';
 import { useDebugView } from '../sim/SimulatorContext';
 import { useWiring } from '../editor/wiring';
 import { iconUrl } from '../lib/icons';
@@ -78,12 +87,9 @@ function Slot({
   const accepts = () => {
     const drag = currentDrag();
     if (!drag) return false;
-    if (
-      drag.type === 'block' &&
-      seqRef.parent !== null &&
-      isWithin(state.program, seqRef.parent, drag.id)
-    ) {
-      return false;
+    if (drag.type === 'block' && seqRef.parent !== null) {
+      const ids = drag.ids ?? [drag.id];
+      if (ids.some((id) => isWithin(state.program, seqRef.parent!, id))) return false;
     }
     return true;
   };
@@ -108,10 +114,11 @@ function Slot({
         endDrag();
         if (!drag) return;
         if (drag.type === 'block') {
+          const ids = drag.ids ?? [drag.id];
           dispatch({
             type: 'edit',
-            update: (p) => moveBlock(p, drag.id, seqRef, index),
-            select: drag.id,
+            update: (p) => moveBlocks(p, ids, seqRef, index),
+            selectMany: ids,
           });
           return;
         }
@@ -143,9 +150,50 @@ function useBlockProps(block: Block) {
     handlers: {
       'data-block-id': block.id,
       draggable: true,
-      onDragStart: (e: React.DragEvent) => {
+      onDragStart: (e: React.DragEvent<HTMLElement>) => {
         e.stopPropagation();
-        startDrag(e, { type: 'block', id: block.id });
+        const selected = selectedIds(state);
+        const topIds = selected.includes(block.id)
+          ? topSelected(state.program, selected).map((b) => b.id)
+          : [block.id];
+        const dragIds = topIds.length > 0 ? topIds : [block.id];
+        const anchorId = dragIds.includes(block.id) ? block.id : dragIds[0]!;
+        const anchorEl =
+          anchorId === block.id
+            ? e.currentTarget
+            : (document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(anchorId)}"]`) ??
+              e.currentTarget);
+        const r = anchorEl.getBoundingClientRect();
+        const rel: Record<string, { dx: number; dy: number }> = {};
+        for (const id of dragIds) {
+          const el =
+            id === anchorId
+              ? anchorEl
+              : document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
+          if (el) {
+            const er = el.getBoundingClientRect();
+            rel[id] = {
+              dx: Math.round((er.left - r.left) / state.zoom),
+              dy: Math.round((er.top - r.top) / state.zoom),
+            };
+          }
+        }
+        startDrag(e, {
+          type: 'block',
+          id: anchorId,
+          ids: dragIds,
+          rel,
+          zoom: state.zoom,
+          offsetX: (e.clientX - r.left) / state.zoom,
+          offsetY: (e.clientY - r.top) / state.zoom,
+        });
+        if (e.nativeEvent.isTrusted) {
+          const ghost = buildDragGhost(dragIds, state.zoom, e.clientX, e.clientY, anchorEl);
+          if (ghost) {
+            hideNativeDragImage(e);
+            startDragOverlay(ghost, e.clientX, e.clientY);
+          }
+        }
       },
       onDragEnd: endDrag,
       onClick: (e: MouseEvent) => {
@@ -165,20 +213,78 @@ function useBlockProps(block: Block) {
   };
 }
 
-function IssueBadge({ issues }: { issues: { severity: string; message: string }[] }) {
+function IssueBadge({
+  blockId,
+  issues,
+}: {
+  blockId: string;
+  issues: { severity: string; message: string }[];
+}) {
+  const { dispatch } = useEditor();
+  const [pinned, setPinned] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setPinned(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPinned(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [pinned]);
+
   if (issues.length === 0) return null;
   const error = issues.some((i) => i.severity === 'error');
+  const messages = issues.map((i) => translateMessage(i.message));
+
   return (
     <span
-      className={`issue-badge ${error ? '' : 'warning'}`}
-      title={issues.map((i) => translateMessage(i.message)).join('\n')}
+      ref={wrapRef}
+      className={`issue-badge-wrap ${pinned ? 'pinned' : ''}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
     >
-      !
+      <button
+        type="button"
+        className={`issue-badge ${error ? '' : 'warning'}`}
+        aria-label={messages.join(' ')}
+        aria-expanded={pinned}
+        onClick={(e) => {
+          e.stopPropagation();
+          dispatch({ type: 'select', id: blockId });
+          setPinned((v) => !v);
+          requestAnimationFrame(() => {
+            const line = document.querySelector<HTMLElement>('.help-panel .issue-line');
+            if (line) {
+              line.scrollIntoView({ block: 'nearest' });
+              line.classList.remove('flash');
+              void line.offsetWidth;
+              line.classList.add('flash');
+            }
+          });
+        }}
+      >
+        !
+      </button>
+      <div className={`issue-tooltip ${error ? '' : 'warning'}`} role="tooltip">
+        {messages.map((m, i) => (
+          <div key={i} className="issue-tooltip-line">
+            {m}
+          </div>
+        ))}
+      </div>
     </span>
   );
 }
 
-function BlockView({ block, root }: { block: Block; root: string }) {
+export function BlockView({ block, root }: { block: Block; root: string }) {
   if (block.kind === 'loop') return <LoopView block={block} root={root} />;
   if (block.kind === 'switch') return <SwitchView block={block} root={root} />;
   return <BlockTile block={block} />;
@@ -211,6 +317,7 @@ function Socket({ block, plug, side }: { block: Block; plug: Plug; side: 'in' | 
       onMouseDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (e.currentTarget.closest('.floating-block')) return;
         wiring.start({ block: block.id, plug: plug.name, side, type: plug.type }, e);
       }}
       onClick={(e) => e.stopPropagation()}
@@ -275,7 +382,7 @@ function BlockTile({ block }: { block: Block }) {
         className={`block cat-${categoryOf(block)} kind-${block.kind} ${selected ? 'selected' : ''} ${hasError ? 'has-error' : ''} ${debugClass}`}
         onDoubleClick={() => myBlock && dispatch({ type: 'openTab', tab: myBlock.id })}
       >
-        <IssueBadge issues={issues} />
+        <IssueBadge blockId={block.id} issues={issues} />
         <div className="block-top">
           <div className="block-icon">
             <img src={iconUrl(iconOf(block), 32)} alt="" draggable={false} />
@@ -356,7 +463,7 @@ function LoopView({ block, root }: { block: LoopBlock; root: string }) {
       className={`loop ${selected ? 'selected' : ''} ${debugClass}`}
       title={t('Loop')}
     >
-      <IssueBadge issues={issues} />
+      <IssueBadge blockId={block.id} issues={issues} />
       <div className="loop-cap" />
       <Sequence seqRef={{ root, parent: block.id, branch: 'body' }} blocks={block.body} />
       <div className="loop-cap end" style={{ paddingTop: beam - 12 }}>
@@ -423,7 +530,7 @@ function SwitchView({ block, root }: { block: SwitchBlock; root: string }) {
       className={`switch ${selected ? 'selected' : ''} ${debugClass}`}
       title={t('Switch')}
     >
-      <IssueBadge issues={issues} />
+      <IssueBadge blockId={block.id} issues={issues} />
       <div className="switch-bar" style={{ paddingTop: 4 + topBeam - 16 }}>
         <div className="switch-cond" title={conditionText(block.condition)}>
           <img src={iconUrl(CONDITION_ICONS[block.condition.source])} alt="" />

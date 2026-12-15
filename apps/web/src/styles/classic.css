@@ -94,6 +94,20 @@ select {
   flex-direction: column;
   height: 100%;
   background: var(--chrome);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-window img {
+  -webkit-user-drag: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.guide-article {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .title-bar {
@@ -576,11 +590,28 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='4' fill='%23f3f6fa' stroke='%23dcdfe3'/%3E%3C/svg%3E");
 }
 
+.canvas:focus {
+  outline: none;
+}
+
 .canvas-content {
   display: inline-flex;
   padding: 40px 120px 160px 24px;
   transform-origin: 0 0;
   min-width: 100%;
+}
+
+.floating-block {
+  position: absolute;
+  z-index: 2;
+  opacity: 0.62;
+  filter: grayscale(0.65);
+}
+
+.floating-block:has(.selected) {
+  opacity: 0.85;
+  filter: grayscale(0.4);
+  z-index: 4;
 }
 
 /* ---------- Sequences and beam ---------- */
@@ -795,26 +826,90 @@ select {
   height: 12px;
 }
 
-.issue-badge {
+.issue-badge-wrap {
   position: absolute;
   top: -7px;
   left: -7px;
+  z-index: 3;
+}
+
+.issue-badge {
   display: grid;
   place-items: center;
   width: 16px;
   height: 16px;
+  padding: 0;
   border-radius: 50%;
   border: 1px solid #fff;
   background: var(--error);
   color: #fff;
   font-size: 10px;
   font-weight: bold;
+  line-height: 1;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  z-index: 2;
+  cursor: pointer;
+}
+
+.issue-badge:hover {
+  transform: scale(1.1);
 }
 
 .issue-badge.warning {
   background: var(--warning);
+}
+
+.issue-tooltip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 180px;
+  max-width: 280px;
+  padding: 5px 8px;
+  border: 1px solid #b5301f;
+  border-radius: 4px;
+  background: #fff5f5;
+  color: #1b1b1b;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 1.35;
+  white-space: normal;
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.issue-tooltip.warning {
+  border-color: #c28a00;
+  background: #fffbe6;
+}
+
+.issue-tooltip-line + .issue-tooltip-line {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.issue-badge-wrap:hover .issue-tooltip,
+.issue-badge-wrap:focus-within .issue-tooltip,
+.issue-badge-wrap.pinned .issue-tooltip {
+  display: block;
+}
+
+.issue-badge-wrap.pinned .issue-tooltip {
+  pointer-events: auto;
+}
+
+.block:has(.issue-badge-wrap:hover),
+.block:has(.issue-badge-wrap:focus-within),
+.block:has(.issue-badge-wrap.pinned),
+.loop:has(> .issue-badge-wrap:hover),
+.loop:has(> .issue-badge-wrap:focus-within),
+.loop:has(> .issue-badge-wrap.pinned),
+.switch:has(> .issue-badge-wrap:hover),
+.switch:has(> .issue-badge-wrap:focus-within),
+.switch:has(> .issue-badge-wrap.pinned) {
+  z-index: 25;
 }
 
 /* ---------- Loop ---------- */
@@ -885,7 +980,7 @@ select {
   font-size: 10px;
 }
 
-.loop .issue-badge {
+.loop .issue-badge-wrap {
   top: -14px;
   left: -14px;
 }
@@ -966,7 +1061,7 @@ select {
   height: 14px;
 }
 
-.switch .issue-badge {
+.switch .issue-badge-wrap {
   top: -10px;
   left: -10px;
 }
@@ -1156,6 +1251,21 @@ input[type='range'] {
   display: flex;
   gap: 5px;
   margin-bottom: 4px;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+.issue-line.flash {
+  animation: issue-flash 1.4s ease-out;
+}
+
+@keyframes issue-flash {
+  from {
+    background: #ffe08a;
+  }
+  to {
+    background: transparent;
+  }
 }
 
 .issue-line img {
@@ -2976,13 +3086,34 @@ svg[display='none'] {
 
 /* ---------- Touch ---------- */
 
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 200;
+  opacity: 1;
+  pointer-events: none;
+  margin: 0;
+  overflow: visible;
+}
+
+.drag-ghost,
+.drag-ghost * {
+  pointer-events: none !important;
+}
+
 .touch-ghost {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 200;
-  opacity: 0.8;
+  opacity: 1;
   pointer-events: none;
+}
+
+.touch-ghost,
+.touch-ghost * {
+  pointer-events: none !important;
 }
 
 @media (pointer: coarse) {

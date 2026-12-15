@@ -1361,6 +1361,8 @@ export const DE: Readonly<Record<string, string>> = {
   'Undo history': 'Änderungsverlauf',
   'Undo steps, oldest first': 'Rückgängig-Schritte, älteste zuerst',
   Unit: 'Einheit',
+  unconnected: 'unverbunden',
+  'unconnected on the canvas': 'unverbunden auf der Arbeitsfläche',
   'Unknown sensor "{name}"; a touch sensor was used instead.':
     'Unbekannter Sensor "{name}"; stattdessen wurde ein Berührungssensor verwendet.',
   Unlimited: 'Unbegrenzt',
@@ -1735,4 +1737,55 @@ export const DE: Readonly<Record<string, string>> = {
   '… and {count} more': '… und {count} weitere',
   '⇠ from a wire': '⇠ über eine Leitung',
   '− Case': '− Fall',
+  '"{text}" does not fit on the screen from x = {x}: the brick shows 16 characters per line.':
+    '"{text}" passt ab x = {x} nicht auf den Bildschirm: Der Stein zeigt 16 Zeichen pro Zeile.',
+  'A block cannot be wired to itself.': 'Ein Block kann nicht mit sich selbst verbunden werden.',
+  "A {fromType} plug can't connect to a {toType} plug.":
+    'Ein {fromType}-Anschluss kann nicht mit einem {toType}-Anschluss verbunden werden.',
+  'Brick 2: {message}': 'Stein 2: {message}',
+  'Connect a block to a beam before wiring it.':
+    'Verbinde einen Block mit einem Balken, bevor du ihn verdrahtest.',
+  'Connect an output (right side) to an input (left side).':
+    'Verbinde einen Ausgang (rechte Seite) mit einem Eingang (linke Seite).',
+  'Data flows left to right: the wire must come from a block that runs earlier.':
+    'Daten fließen von links nach rechts: Die Leitung muss von einem Block kommen, der früher läuft.',
+  "Port {port} is already used as a {existing}; it can't also be a {kind}.":
+    'Anschluss {port} wird bereits als {existing} verwendet; er kann nicht gleichzeitig ein {kind} sein.',
+  'That block no longer exists.': 'Dieser Block existiert nicht mehr.',
+  'The program ends right after "{label}" starts the motors, so they stop at once. Add a Wait after it, or give it a duration.':
+    'Das Programm endet direkt, nachdem "{label}" die Motoren startet, sodass sie sofort wieder anhalten. Füge danach ein Warten ein oder gib eine Dauer an.',
+  'The project file is damaged: the program is missing.':
+    'Die Projektdatei ist beschädigt: Das Programm fehlt.',
+  'This Move block has power 0, so the robot does not move. Use Direction: Stop to stop.':
+    'Dieser Bewegen-Block hat Leistung 0, sodass der Roboter sich nicht bewegt. Verwende Richtung: Stopp zum Anhalten.',
+  'This block never runs: the loop before it repeats forever.':
+    'Dieser Block läuft nie: Die Schleife davor wiederholt sich endlos.',
+  'This file is not a project (it is not valid JSON).':
+    'Diese Datei ist kein Projekt (kein gültiges JSON).',
+  'This file is not an NXT Web Studio project.': 'Diese Datei ist kein NXT-Web-Studio-Projekt.',
+  'This loop repeats very fast without waiting; add a short Wait so the screen can keep up.':
+    'Diese Schleife wiederholt sich sehr schnell ohne zu warten; füge ein kurzes Warten hinzu, damit der Bildschirm mithalten kann.',
+  'This project was made with a newer version of NXT Web Studio.':
+    'Dieses Projekt wurde mit einer neueren Version von NXT Web Studio erstellt.',
+  'This tone does not wait, so the next sound block cuts it off. Tick "Wait for completion".':
+    'Dieser Ton wartet nicht, daher schneidet ihn der nächste Klang-Block ab. Aktiviere „Warten bis fertig“.',
+  'This wire comes out of one switch branch, so its value may not be set.':
+    'Diese Leitung kommt aus einem Schalterzweig, daher ist ihr Wert möglicherweise nicht gesetzt.',
+  'Wires cannot cross between separate beams.':
+    'Leitungen können nicht zwischen getrennten Balken verlaufen.',
+  'Wires must end at an input plug (left side).':
+    'Leitungen müssen an einem Eingangs-Anschluss (linke Seite) enden.',
+  'Wires must start at an output plug (right side).':
+    'Leitungen müssen an einem Ausgangs-Anschluss (rechte Seite) beginnen.',
+  'color sensor (blue lamp)': 'Farbsensor (blaue Lampe)',
+  'color sensor (color mode)': 'Farbsensor (Farbmodus)',
+  'color sensor (green lamp)': 'Farbsensor (grüne Lampe)',
+  'color sensor (no lamp)': 'Farbsensor (ohne Lampe)',
+  'color sensor (red lamp)': 'Farbsensor (rote Lampe)',
+  'light sensor (floodlight off)': 'Lichtsensor (Lampe aus)',
+  'light sensor (floodlight on)': 'Lichtsensor (Lampe an)',
+  'sound sensor (dB)': 'Geräuschsensor (dB)',
+  'sound sensor (dBA)': 'Geräuschsensor (dBA)',
+  'touch sensor': 'Berührungssensor',
+  'ultrasonic sensor': 'Ultraschallsensor',
 };

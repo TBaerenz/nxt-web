@@ -1,22 +1,30 @@
 import {
+  addFloatingBlock,
   addLane,
   connect,
+  createBlock,
   findBlock,
   findPlug,
+  floatBlocks,
+  floatingOf,
+  floatingRoot,
   getSequence,
   laneRoot,
+  PALETTE,
   removeLane,
+  type Block,
   type DataType,
   type SeqRef,
 } from '@nxt/blocks';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { currentDrag, endDrag, type DragPayload } from '../editor/drag';
 import { useEditor } from '../editor/EditorContext';
 import { parsePlug, WiringContext, type WireEnd } from '../editor/wiring';
 import { iconUrl } from '../lib/icons';
-import { Sequence, sequenceBeam } from './SequenceView';
+import { BlockView, Sequence, sequenceBeam } from './SequenceView';
 import { Comments, useMarquee, WorkMap } from './CanvasExtras';
 import { WireLayer } from './WireLayer';
-import { t } from '../lib/i18n';
+import { t, translateMessage } from '../lib/i18n';
 
 const NODE_HALF = 11;
 
@@ -36,6 +44,53 @@ export function Canvas({
   const classic = state.view.classicWires;
   const [pending, setPending] = useState<(WireEnd & { x: number; y: number }) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const zoomRef = useRef(state.zoom);
+  useEffect(() => {
+    zoomRef.current = state.zoom;
+  }, [state.zoom]);
+  const zoomAnchorRef = useRef<{ ux: number; uy: number; cx: number; cy: number } | null>(null);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let accum = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return;
+      const target = e.target as HTMLElement | null;
+      const ta = target?.closest('textarea');
+      if (ta && ta.scrollHeight > ta.clientHeight) return;
+      e.preventDefault();
+      accum += e.deltaY;
+      if (Math.abs(accum) < 40 && Math.abs(e.deltaY) < 40) return;
+      const dir = accum < 0 ? 1 : -1;
+      accum = 0;
+      const oldZoom = zoomRef.current;
+      const nextZoom = Math.min(1.5, Math.max(0.5, Math.round((oldZoom + dir * 0.1) * 10) / 10));
+      if (nextZoom === oldZoom) return;
+      zoomRef.current = nextZoom;
+      const r = el.getBoundingClientRect();
+      const cx = e.clientX - r.left;
+      const cy = e.clientY - r.top;
+      zoomAnchorRef.current = {
+        ux: (el.scrollLeft + cx) / oldZoom,
+        uy: (el.scrollTop + cy) / oldZoom,
+        cx,
+        cy,
+      };
+      dispatch({ type: 'zoom', zoom: nextZoom });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [dispatch]);
+
+  useLayoutEffect(() => {
+    const anchor = zoomAnchorRef.current;
+    const el = scroller.current;
+    if (!anchor || !el) return;
+    zoomAnchorRef.current = null;
+    el.scrollLeft = Math.max(0, anchor.ux * state.zoom - anchor.cx);
+    el.scrollTop = Math.max(0, anchor.uy * state.zoom - anchor.cy);
+  }, [state.zoom]);
   // Dragging a beam's start node downwards creates a parallel beam below it.
   const [beamDrag, setBeamDrag] = useState<{
     lane: number;
@@ -104,7 +159,7 @@ export function Canvas({
           const next = connect(state.program, p, target);
           dispatch({ type: 'edit', update: () => next });
         } catch (error) {
-          setToast(error instanceof Error ? error.message : String(error));
+          setToast(translateMessage(error instanceof Error ? error.message : String(error)));
         }
       }
     };
@@ -154,6 +209,16 @@ export function Canvas({
         }))
       : [{ root, parent: null, branch: 'body' }];
 
+  const dropCoords = (e: React.DragEvent, drag: DragPayload) => {
+    const r = content.current!.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.round((e.clientX - r.left) / state.zoom - (drag.offsetX ?? 42))),
+      y: Math.max(0, Math.round((e.clientY - r.top) / state.zoom - (drag.offsetY ?? 33))),
+    };
+  };
+
+  const floatingBlocks = floatingOf(state.program).filter((f) => f.tab === root);
+
   return (
     <div className="canvas-frame">
       {/* The program's own tab is in the program tabs above; this row is for My Blocks. */}
@@ -193,8 +258,54 @@ export function Canvas({
       <div
         ref={scroller}
         className="canvas"
-        onClick={() => dispatch({ type: 'select', id: null })}
+        tabIndex={0}
+        onClick={() => {
+          dispatch({ type: 'select', id: null });
+          scroller.current?.focus({ preventScroll: true });
+        }}
         onPointerDown={marquee.onPointerDown}
+        onDragOver={(e) => {
+          const drag = currentDrag();
+          if (!drag) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = drag.type === 'block' ? 'move' : 'copy';
+        }}
+        onDrop={(e) => {
+          const drag = currentDrag();
+          if (!drag) return;
+          e.preventDefault();
+          e.stopPropagation();
+          endDrag();
+          const { x, y } = dropCoords(e, drag);
+          if (drag.type === 'block') {
+            const ids = drag.ids ?? [drag.id];
+            const rel = drag.rel ?? {};
+            const minDx = Math.min(0, ...ids.map((id) => rel[id]?.dx ?? 0));
+            const minDy = Math.min(0, ...ids.map((id) => rel[id]?.dy ?? 0));
+            const baseX = Math.max(-minDx, x);
+            const baseY = Math.max(-minDy, y);
+            const items = ids.map((id, i) => {
+              const offset = rel[id] ?? { dx: i * 96, dy: 0 };
+              return { id, x: baseX + offset.dx, y: baseY + offset.dy };
+            });
+            dispatch({
+              type: 'edit',
+              update: (p) => floatBlocks(p, items, root),
+              selectMany: ids,
+            });
+            return;
+          }
+          const block =
+            drag.type === 'palette'
+              ? PALETTE[drag.key]?.create()
+              : ({ ...createBlock('myBlock'), ref: drag.ref } as Block);
+          if (!block) return;
+          dispatch({
+            type: 'edit',
+            update: (p) => addFloatingBlock(p, root, x, y, block),
+            select: block.id,
+          });
+        }}
       >
         <WiringContext.Provider value={wiring}>
           <div
@@ -228,6 +339,11 @@ export function Canvas({
                 }}
               />
             )}
+            {floatingBlocks.map((f) => (
+              <div key={f.block.id} className="floating-block" style={{ left: f.x, top: f.y }}>
+                <BlockView block={f.block} root={floatingRoot(f.block.id)} />
+              </div>
+            ))}
             {beamDrag && beamDrag.toY > beamDrag.y && (
               <div
                 className={`beam-ghost ${beamDrag.toY - beamDrag.y > 30 ? 'ok' : ''}`}

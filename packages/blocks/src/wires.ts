@@ -1,13 +1,16 @@
 import { newId } from './ids.js';
 import type { Block, PlugRef, Program, Wire } from './model.js';
 import { findPlug, type Plug } from './plugs.js';
-import { childSequences, findBlock, roots } from './tree.js';
+import { childSequences, findBlock, isFloatingRoot, roots } from './tree.js';
 
 /** Why a wire cannot be made, or null if it can. */
 export function wireProblem(program: Program, from: PlugRef, to: PlugRef): string | null {
   const source = findBlock(program, from.block);
   const target = findBlock(program, to.block);
   if (!source || !target) return 'That block no longer exists.';
+  if (isFloatingRoot(source.ref.root) || isFloatingRoot(target.ref.root)) {
+    return 'Connect a block to a beam before wiring it.';
+  }
   if (from.block === to.block) return 'A block cannot be wired to itself.';
   const out = findPlug(source.block, from.plug);
   const inp = findPlug(target.block, to.plug);

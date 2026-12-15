@@ -1354,6 +1354,8 @@ export const NL: Readonly<Record<string, string>> = {
   'Undo history': 'Geschiedenis van wijzigingen',
   'Undo steps, oldest first': 'Stappen om ongedaan te maken, oudste eerst',
   Unit: 'Eenheid',
+  unconnected: 'niet verbonden',
+  'unconnected on the canvas': 'niet verbonden op het werkveld',
   'Unknown sensor "{name}"; a touch sensor was used instead.':
     'Onbekende sensor "{name}"; in plaats daarvan is een tastsensor gebruikt.',
   Unlimited: 'Onbeperkt',
@@ -1727,4 +1729,54 @@ export const NL: Readonly<Record<string, string>> = {
   '… and {count} more': '… en nog {count}',
   '⇠ from a wire': '⇠ via een draad',
   '− Case': '− Geval',
+  '"{text}" does not fit on the screen from x = {x}: the brick shows 16 characters per line.':
+    '"{text}" past niet op het scherm vanaf x = {x}: de steen toont 16 tekens per regel.',
+  'A block cannot be wired to itself.': 'Een blok kan niet aan zichzelf worden gekoppeld.',
+  "A {fromType} plug can't connect to a {toType} plug.":
+    'Een {fromType}-aansluiting kan niet aan een {toType}-aansluiting worden gekoppeld.',
+  'Brick 2: {message}': 'Steen 2: {message}',
+  'Connect a block to a beam before wiring it.':
+    'Verbind een blok met een balk voordat je hem bedraadt.',
+  'Connect an output (right side) to an input (left side).':
+    'Koppel een uitvoer (rechterkant) aan een invoer (linkerkant).',
+  'Data flows left to right: the wire must come from a block that runs earlier.':
+    'Gegevens stromen van links naar rechts: de draad moet van een blok komen dat eerder draait.',
+  "Port {port} is already used as a {existing}; it can't also be a {kind}.":
+    'Poort {port} wordt al gebruikt als {existing}; hij kan niet ook een {kind} zijn.',
+  'That block no longer exists.': 'Dat blok bestaat niet meer.',
+  'The program ends right after "{label}" starts the motors, so they stop at once. Add a Wait after it, or give it a duration.':
+    'Het programma stopt meteen nadat "{label}" de motoren start, zodat ze direct weer stoppen. Zet er een Wachten achter of geef een duur op.',
+  'The project file is damaged: the program is missing.':
+    'Het projectbestand is beschadigd: het programma ontbreekt.',
+  'This Move block has power 0, so the robot does not move. Use Direction: Stop to stop.':
+    'Dit Bewegen-blok heeft vermogen 0, dus de robot beweegt niet. Gebruik Richting: Stop om te stoppen.',
+  'This block never runs: the loop before it repeats forever.':
+    'Dit blok wordt nooit uitgevoerd: de lus ervoor herhaalt zich eindeloos.',
+  'This file is not a project (it is not valid JSON).':
+    'Dit bestand is geen project (het is geen geldige JSON).',
+  'This file is not an NXT Web Studio project.': 'Dit bestand is geen NXT Web Studio-project.',
+  'This loop repeats very fast without waiting; add a short Wait so the screen can keep up.':
+    'Deze lus herhaalt zich heel snel zonder te wachten; voeg een korte Wachten toe zodat het scherm het kan bijhouden.',
+  'This project was made with a newer version of NXT Web Studio.':
+    'Dit project is gemaakt met een nieuwere versie van NXT Web Studio.',
+  'This tone does not wait, so the next sound block cuts it off. Tick "Wait for completion".':
+    'Deze toon wacht niet, dus het volgende geluid-blok breekt hem af. Vink "Wachten tot het klaar is" aan.',
+  'This wire comes out of one switch branch, so its value may not be set.':
+    'Deze draad komt uit één tak van een schakelaar, dus de waarde is mogelijk niet ingesteld.',
+  'Wires cannot cross between separate beams.': 'Draden kunnen niet tussen losse balken lopen.',
+  'Wires must end at an input plug (left side).':
+    'Draden moeten eindigen bij een invoeraansluiting (linkerkant).',
+  'Wires must start at an output plug (right side).':
+    'Draden moeten beginnen bij een uitvoeraansluiting (rechterkant).',
+  'color sensor (blue lamp)': 'kleursensor (blauwe lamp)',
+  'color sensor (color mode)': 'kleursensor (kleurmodus)',
+  'color sensor (green lamp)': 'kleursensor (groene lamp)',
+  'color sensor (no lamp)': 'kleursensor (geen lamp)',
+  'color sensor (red lamp)': 'kleursensor (rode lamp)',
+  'light sensor (floodlight off)': 'lichtsensor (lamp uit)',
+  'light sensor (floodlight on)': 'lichtsensor (lamp aan)',
+  'sound sensor (dB)': 'geluidssensor (dB)',
+  'sound sensor (dBA)': 'geluidssensor (dBA)',
+  'touch sensor': 'tastsensor',
+  'ultrasonic sensor': 'ultrasone sensor',
 };

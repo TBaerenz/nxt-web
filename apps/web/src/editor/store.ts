@@ -77,6 +77,7 @@ export type EditorAction =
       type: 'edit';
       update: (program: Program) => Program;
       select?: string | null;
+      selectMany?: string[];
       /** Edits with the same key within a second merge into one undo step. */
       coalesce?: string;
     }
@@ -153,8 +154,18 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         lastEdit: action.coalesce !== undefined ? { key: action.coalesce, at: now } : null,
         future: [],
         futureLabels: [],
-        selected: action.select !== undefined ? action.select : state.selected,
-        extra: action.select !== undefined ? [] : state.extra,
+        selected:
+          action.selectMany !== undefined
+            ? (action.selectMany[0] ?? null)
+            : action.select !== undefined
+              ? action.select
+              : state.selected,
+        extra:
+          action.selectMany !== undefined
+            ? action.selectMany.slice(1)
+            : action.select !== undefined
+              ? []
+              : state.extra,
         dirty: true,
       };
     }

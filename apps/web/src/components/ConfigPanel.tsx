@@ -1101,20 +1101,24 @@ function CaseFields({
                 checked={(block.defaultCase ?? 0) === i}
                 onChange={() => setCases(cases, i)}
               />
-              <input
-                className="num-input"
-                aria-label={t('Case {v1} value', { v1: i + 1 })}
-                value={String(c.value)}
-                onChange={(e) =>
-                  setCases(
-                    cases.map((x, k) =>
-                      k === i
-                        ? { ...x, value: text ? e.target.value : Number(e.target.value) || 0 }
-                        : x,
-                    ),
-                  )
-                }
-              />
+              {text ? (
+                <input
+                  className="num-input"
+                  aria-label={t('Case {v1} value', { v1: i + 1 })}
+                  value={String(c.value)}
+                  onChange={(e) =>
+                    setCases(cases.map((x, k) => (k === i ? { ...x, value: e.target.value } : x)))
+                  }
+                />
+              ) : (
+                <NumberInput
+                  value={typeof c.value === 'number' ? c.value : Number(c.value) || 0}
+                  label={t('Case {v1} value', { v1: i + 1 })}
+                  onChange={(n) =>
+                    setCases(cases.map((x, k) => (k === i ? { ...x, value: n } : x)))
+                  }
+                />
+              )}
             </span>
           ))}
           <button

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBrick } from '../brick/BrickContext';
 import { friendlyError } from '../brick/errors';
 import { Dialog } from '../components/Dialog';
+import { NumberInput } from '../components/fields';
 import { iconUrl } from '../lib/icons';
 import { rememberMedia } from '../lib/media';
 import { storeZip } from '../lib/zip';
@@ -234,20 +235,7 @@ export function GifAnimator({
     label: string,
     min: number,
     max: number,
-  ) => (
-    <input
-      className="num-input"
-      type="number"
-      min={min}
-      max={max}
-      value={value}
-      aria-label={t(label)}
-      onChange={(e) => {
-        const v = e.target.valueAsNumber;
-        if (v >= min && v <= max) set(v);
-      }}
-    />
-  );
+  ) => <NumberInput value={value} onChange={set} label={label} min={min} max={max} clamp />;
 
   return (
     <Dialog

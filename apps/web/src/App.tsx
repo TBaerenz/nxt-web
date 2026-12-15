@@ -400,7 +400,11 @@ function Studio() {
         if (!result) return;
         showOpened(result);
       } catch (e) {
-        message(t('Could not open'), 'exclamation', e instanceof Error ? e.message : String(e));
+        message(
+          t('Could not open'),
+          'exclamation',
+          translateMessage(e instanceof Error ? e.message : String(e)),
+        );
       }
     },
     save: async (saveAs = false) => {
@@ -409,7 +413,11 @@ function Studio() {
         dispatch({ type: 'saved' });
         void saveVersion(state.program, mark('Saved to a file'));
       } catch (e) {
-        message(t('Could not save'), 'exclamation', e instanceof Error ? e.message : String(e));
+        message(
+          t('Could not save'),
+          'exclamation',
+          translateMessage(e instanceof Error ? e.message : String(e)),
+        );
       }
     },
     loadExample: (key: string, simulate = false) => {
@@ -619,7 +627,7 @@ function Studio() {
           t('Cannot download'),
           'exclamation',
           <p style={{ marginTop: 0 }}>
-            {error instanceof CompileError ? error.message : String(error)}
+            {translateMessage(error instanceof CompileError ? error.message : String(error))}
           </p>,
         );
         return;
@@ -927,13 +935,46 @@ function Studio() {
     } else if (e.key.startsWith('Arrow') && !mod) {
       e.preventDefault();
       const dir = e.key.slice(5).toLowerCase() as 'left' | 'right' | 'up' | 'down';
-      if (e.altKey && (dir === 'left' || dir === 'right')) a.cmds.shift(dir === 'left' ? -1 : 1);
-      else a.cmds.navigate(dir);
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>('.block.selected, .loop.selected, .switch.selected')
-          ?.focus(),
-      );
+      if (e.altKey && (dir === 'left' || dir === 'right')) {
+        a.cmds.shift(dir === 'left' ? -1 : 1);
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLElement>('.block.selected, .loop.selected, .switch.selected')
+            ?.focus(),
+        );
+        return;
+      }
+      const canvasEl = document.querySelector<HTMLElement>('.canvas');
+      const onBlock = target?.closest('[data-block-id]') != null;
+      const canScrollX = canvasEl ? canvasEl.scrollWidth > canvasEl.clientWidth + 1 : false;
+      const canScrollY = canvasEl ? canvasEl.scrollHeight > canvasEl.clientHeight + 1 : false;
+      const inCanvas = target?.closest('.canvas') != null || target === document.body;
+      const scrollStep = 80;
+      const scrollCanvas = () => {
+        if (!canvasEl) return;
+        canvasEl.scrollBy({
+          left: dir === 'left' ? -scrollStep : dir === 'right' ? scrollStep : 0,
+          top: dir === 'up' ? -scrollStep : dir === 'down' ? scrollStep : 0,
+        });
+      };
+      if (canvasEl && inCanvas && !onBlock && (canScrollX || canScrollY)) {
+        scrollCanvas();
+        return;
+      }
+      const moved = a.cmds.navigate(dir);
+      if (!moved && canvasEl && (canScrollX || canScrollY)) {
+        scrollCanvas();
+        return;
+      }
+      requestAnimationFrame(() => {
+        const sel = document.querySelector<HTMLElement>(
+          '.block.selected, .loop.selected, .switch.selected',
+        );
+        if (sel) {
+          sel.focus();
+          sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      });
     } else if (e.key === 'F9') {
       e.preventDefault();
       a.toggleBreakpoint();

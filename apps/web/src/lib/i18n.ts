@@ -116,6 +116,10 @@ function patternsFor(lang: Exclude<Language, 'en'>) {
   if (!list) {
     list = Object.keys(CATALOGS[lang])
       .filter((k) => /\{\w+\}/.test(k))
+      .sort((a, b) => {
+        const staticDiff = b.replace(/\{\w+\}/g, '').length - a.replace(/\{\w+\}/g, '').length;
+        return staticDiff !== 0 ? staticDiff : b.length - a.length;
+      })
       .map((key) => {
         const names: string[] = [];
         const source = key
@@ -134,17 +138,28 @@ function patternsFor(lang: Exclude<Language, 'en'>) {
   return list;
 }
 
+const TRANSLATABLE_PLACEHOLDERS = new Set([
+  'existing',
+  'kind',
+  'note',
+  'what',
+  'label',
+  'fromType',
+  'toType',
+  'message',
+]);
+
 /**
  * Translates a finished English message from code that doesn't use `t()` itself (the
  * program checker, .rbt import notes, block names): an exact catalog match, or a
  * catalog key with `{placeholders}` that matches it, with the values carried over.
  */
-export function translateMessage(message: string, depth = 0): string {
+function translateInner(message: string, depth: number, allowExact: boolean): string {
   if (current === 'en') return message;
   const catalog = CATALOGS[current];
-  // Inside another message only patterns count: a part that varies is often a name
-  // ("Speed", "Light") that must stay as the user wrote it.
-  const exact = depth === 0 ? catalog[message] : undefined;
+  // Inside another message, user names ("Speed", "Light") must stay verbatim; only known
+  // phrase/type placeholders or nested pattern messages are translated.
+  const exact = depth === 0 || allowExact ? catalog[message] : undefined;
   if (exact !== undefined) return exact;
   for (const p of patternsFor(current)) {
     const m = p.re.exec(message);
@@ -153,11 +168,20 @@ export function translateMessage(message: string, depth = 0): string {
         catalog[p.key]!,
         // A part that varies can be a message too ("Changed {what}": "3 blocks").
         Object.fromEntries(
-          p.names.map((n, i) => [n, depth < 1 ? translateMessage(m[i + 1]!, depth + 1) : m[i + 1]]),
+          p.names.map((n, i) => [
+            n,
+            depth < 1
+              ? translateInner(m[i + 1]!, depth + 1, TRANSLATABLE_PLACEHOLDERS.has(n))
+              : m[i + 1],
+          ]),
         ),
       );
   }
   return message;
+}
+
+export function translateMessage(message: string, depth = 0): string {
+  return translateInner(message, depth, true);
 }
 
 /**

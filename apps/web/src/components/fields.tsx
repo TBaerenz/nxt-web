@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { iconUrl } from '../lib/icons';
 import { WiredContext } from './wired';
 import { t } from '../lib/i18n';
@@ -36,7 +36,10 @@ export function Field({
   );
 }
 
-/** Number box that ignores invalid input. */
+/**
+ * Number box that lets the user clear all digits while editing and restores
+ * the previous valid number on blur if left empty or invalid.
+ */
 export function NumberInput({
   value,
   onChange,
@@ -45,6 +48,7 @@ export function NumberInput({
   step = 1,
   label,
   width,
+  clamp,
 }: {
   value: number;
   onChange(value: number): void;
@@ -53,20 +57,60 @@ export function NumberInput({
   step?: number;
   label: string;
   width?: number;
+  /** When true, only commits values inside [min, max] and clamps on blur. */
+  clamp?: boolean;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusedRef = useRef(false);
+  const beforeEditRef = useRef(value);
+
+  useLayoutEffect(() => {
+    if (!focusedRef.current && inputRef.current) {
+      inputRef.current.value = Number.isFinite(value) ? String(value) : '';
+    }
+  }, [value]);
+
+  const inRange = (n: number) => (min === undefined || n >= min) && (max === undefined || n <= max);
+
   return (
     <input
+      ref={inputRef}
       className="num-input"
       type="number"
       aria-label={t(label)}
-      value={Number.isFinite(value) ? value : ''}
+      defaultValue={Number.isFinite(value) ? value : ''}
       min={min}
       max={max}
       step={step}
       style={width ? { width } : undefined}
+      onFocus={() => {
+        focusedRef.current = true;
+        beforeEditRef.current = value;
+      }}
       onChange={(e) => {
-        const n = e.target.valueAsNumber;
-        if (!Number.isNaN(n)) onChange(n);
+        const raw = e.currentTarget.value;
+        if (raw === '') return;
+        const n = e.currentTarget.valueAsNumber;
+        if (!Number.isFinite(n)) return;
+        if (!clamp || inRange(n)) onChange(n);
+      }}
+      onBlur={(e) => {
+        focusedRef.current = false;
+        const raw = e.currentTarget.value.trim();
+        const n = e.currentTarget.valueAsNumber;
+        if (raw === '' || !Number.isFinite(n)) {
+          const prev = beforeEditRef.current;
+          if (Number.isFinite(prev) && prev !== value) onChange(prev);
+          e.currentTarget.value = Number.isFinite(prev) ? String(prev) : '';
+          return;
+        }
+        let next = n;
+        if (clamp) {
+          if (min !== undefined && next < min) next = min;
+          if (max !== undefined && next > max) next = max;
+        }
+        if (next !== value) onChange(next);
+        e.currentTarget.value = String(next);
       }}
     />
   );

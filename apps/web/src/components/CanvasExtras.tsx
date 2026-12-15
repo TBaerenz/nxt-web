@@ -115,6 +115,11 @@ export function useMarquee(content: RefObject<HTMLDivElement | null>, zoom: numb
       return;
     const el = content.current;
     if (!el) return;
+    e.preventDefault();
+    if (e.currentTarget instanceof HTMLElement) {
+      e.currentTarget.focus({ preventScroll: true });
+    }
+    window.getSelection()?.removeAllRanges();
     const origin = el.getBoundingClientRect();
     const sx = e.clientX;
     const sy = e.clientY;
@@ -222,6 +227,7 @@ export function WorkMap({
     for (const b of root.querySelectorAll<HTMLElement>('[data-block-id]')) {
       const r = b.getBoundingClientRect();
       const cat = /cat-(\w+)/.exec(b.className)?.[1];
+      ctx.globalAlpha = b.closest('.floating-block') ? 0.5 : 1;
       ctx.fillStyle =
         b.classList.contains('loop') || b.classList.contains('switch')
           ? 'rgba(243,144,18,0.35)'
@@ -233,6 +239,7 @@ export function WorkMap({
         Math.max(2, r.height * s),
       );
     }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = v('--selection', '#2f6fd1');
     ctx.lineWidth = 1.5;
     ctx.strokeRect(

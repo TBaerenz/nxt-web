@@ -2,9 +2,11 @@ import {
   childSequences,
   copyBlocks,
   findBlock,
+  floatingOf,
   getSequence,
   insertBlock,
   isClip,
+  isFloatingRoot,
   moveBlock,
   pasteBlocks,
   removeBlocks,
@@ -26,7 +28,9 @@ let memoryClip: Clip | null = null;
 /** Where new blocks go: after the selected block, or at the end of the active tab's beam. */
 export function insertionPoint(state: EditorState): { ref: SeqRef; index: number } {
   const found = state.selected ? findBlock(state.program, state.selected) : null;
-  if (found) return { ref: found.ref, index: found.index + 1 };
+  if (found && !(isFloatingRoot(found.ref.root) && found.ref.parent === null)) {
+    return { ref: found.ref, index: found.index + 1 };
+  }
   const ref: SeqRef = { root: state.activeTab, parent: null, branch: 'body' };
   return { ref, index: getSequence(state.program, ref).length };
 }
@@ -102,10 +106,13 @@ export function editCommands(
           r.root === state.activeTab || (state.activeTab === 'main' && r.root.startsWith('main')),
       );
       for (const r of tabRoots) for (const b of r.blocks) all.push(b.id);
+      for (const f of floatingOf(state.program)) {
+        if (f.tab === state.activeTab) all.push(f.block.id);
+      }
       dispatch({ type: 'selectMany', ids: all });
     },
     /** Arrow keys: left/right along the beam, up to the container, down into it. */
-    navigate: (direction: 'left' | 'right' | 'up' | 'down') => {
+    navigate: (direction: 'left' | 'right' | 'up' | 'down'): boolean => {
       const found = state.selected ? findBlock(state.program, state.selected) : null;
       if (!found) {
         const first = getSequence(state.program, {
@@ -113,8 +120,11 @@ export function editCommands(
           parent: null,
           branch: 'body',
         })[0];
-        if (first) dispatch({ type: 'select', id: first.id });
-        return;
+        if (first) {
+          dispatch({ type: 'select', id: first.id });
+          return true;
+        }
+        return false;
       }
       const seq = getSequence(state.program, found.ref);
       let target: Block | undefined;
@@ -124,12 +134,17 @@ export function editCommands(
         target = findBlock(state.program, found.ref.parent)?.block;
       if (direction === 'down')
         target = childSequences(found.block).find((c) => c.blocks.length)?.blocks[0];
-      if (target) dispatch({ type: 'select', id: target.id });
+      if (target) {
+        dispatch({ type: 'select', id: target.id });
+        return true;
+      }
+      return false;
     },
     /** Alt+arrow: moves the selected block one place along its beam. */
     shift: (by: -1 | 1) => {
       const found = state.selected ? findBlock(state.program, state.selected) : null;
       if (!found) return;
+      if (isFloatingRoot(found.ref.root) && found.ref.parent === null) return;
       const length = getSequence(state.program, found.ref).length;
       const to = found.index + (by > 0 ? 2 : -1);
       if (to < 0 || to > length) return;
@@ -155,11 +170,13 @@ export function describeBlock(program: Program, id: string): string {
   const seq = getSequence(program, found.ref);
   const where = found.ref.parent
     ? t('inside {block}', { block: blockName(findBlock(program, found.ref.parent)!.block) })
-    : found.ref.root === 'main'
-      ? t('on the main beam')
-      : found.ref.root.startsWith('main#')
-        ? t('on parallel beam {n}', { n: found.ref.root.slice(5) })
-        : t('in the My Block');
+    : isFloatingRoot(found.ref.root)
+      ? t('unconnected on the canvas')
+      : found.ref.root === 'main'
+        ? t('on the main beam')
+        : found.ref.root.startsWith('main#')
+          ? t('on parallel beam {n}', { n: found.ref.root.slice(5) })
+          : t('in the My Block');
   return t('{block}, {n} of {count} {where}: {summary}', {
     block: blockName(found.block),
     n: found.index + 1,

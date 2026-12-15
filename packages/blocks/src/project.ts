@@ -25,6 +25,7 @@ export function emptyProgram(name = 'Untitled-1'): Program {
     parallel: [],
     wires: [],
     comments: [],
+    floating: [],
   };
 }
 
@@ -77,6 +78,7 @@ export function normalizeProgram(program: Program): Program {
     parallel: Array.isArray(program.parallel) ? program.parallel : [],
     wires: Array.isArray(program.wires) ? program.wires : [],
     comments: Array.isArray(program.comments) ? program.comments : [],
+    floating: Array.isArray(program.floating) ? program.floating : [],
   };
 }
 

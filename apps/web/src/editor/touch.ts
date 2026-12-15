@@ -1,3 +1,5 @@
+import { buildDragGhost, currentDrag } from './drag';
+
 /**
  * Touch support for the classic editor. Browsers do not fire HTML drag-and-drop events
  * for fingers, so this turns touch gestures into the events the editor already handles:
@@ -15,6 +17,8 @@ export function installTouchSupport(): () => void {
   let drag: {
     source: HTMLElement;
     ghost: HTMLElement;
+    offsetX: number;
+    offsetY: number;
     over: Element | null;
     data: DataTransfer;
   } | null = null;
@@ -38,18 +42,28 @@ export function installTouchSupport(): () => void {
   const beginDrag = (el: HTMLElement, x: number, y: number) => {
     const data = new DataTransfer();
     fire(el, 'dragstart', x, y, data);
-    const ghost = el.cloneNode(true) as HTMLElement;
+    const d = currentDrag();
+    const multi =
+      d?.type === 'block' && d.ids && (d.ids.length > 1 || d.id !== el.dataset.blockId)
+        ? buildDragGhost(d.ids, d.zoom ?? 1, x, y, el)
+        : null;
+    const ghost = multi ? multi.element : (el.cloneNode(true) as HTMLElement);
+    ghost.classList.remove('drag-ghost');
     ghost.classList.add('touch-ghost');
-    ghost.style.width = `${el.getBoundingClientRect().width}px`;
+    if (!multi) {
+      ghost.style.width = `${el.getBoundingClientRect().width}px`;
+    }
+    const offsetX = multi ? multi.offsetX : 20;
+    const offsetY = multi ? multi.offsetY : 20;
     document.body.appendChild(ghost);
-    drag = { source: el, ghost, over: null, data };
+    drag = { source: el, ghost, offsetX, offsetY, over: null, data };
     move(x, y);
     navigator.vibrate?.(15);
   };
 
   const move = (x: number, y: number) => {
     if (!drag) return;
-    drag.ghost.style.transform = `translate(${x - 20}px, ${y - 20}px)`;
+    drag.ghost.style.transform = `translate(${x - drag.offsetX}px, ${y - drag.offsetY}px)`;
     const over = document.elementFromPoint(x, y);
     if (over !== drag.over) {
       if (drag.over) fire(drag.over, 'dragleave', x, y, drag.data);

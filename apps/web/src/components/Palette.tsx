@@ -138,7 +138,9 @@ export function Palette() {
                 title={m.name}
                 aria-label={t('My Block {name}', { name: m.name })}
                 draggable
-                onDragStart={(e) => startDrag(e, { type: 'myBlock', ref: m.id })}
+                onDragStart={(e) =>
+                  startDrag(e, { type: 'myBlock', ref: m.id, offsetX: 42, offsetY: 33 })
+                }
                 onDragEnd={endDrag}
               >
                 <img src={iconUrl('bricks', 32)} alt="" draggable={false} />
@@ -229,7 +231,7 @@ function PaletteButton({
       onMouseEnter={onClick ? (e) => onClick(e.currentTarget) : undefined}
       onDragStart={(e) => {
         onDragStart();
-        startDrag(e, { type: 'palette', key: entry.key });
+        startDrag(e, { type: 'palette', key: entry.key, offsetX: 42, offsetY: 33 });
         noteUsed(entry.key);
       }}
       onDragEnd={endDrag}
