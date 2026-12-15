@@ -30,6 +30,9 @@
     "typescript-eslint": "^8.72.1",
     "vitest": "^5.0.5"
   },
+  "overrides": {
+    "@babel/core": "7.29.19"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
