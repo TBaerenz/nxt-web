@@ -7,4 +7,9 @@ export default defineConfig({
   // Relative paths so the build works from any folder on any static host.
   base: './',
   plugins: [react(), tailwindcss(), offline()],
+  server: {
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: true,
+  },
 });

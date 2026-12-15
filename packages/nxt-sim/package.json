@@ -13,12 +13,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@nxt/compiler": "workspace:*",
-    "@nxt/media": "workspace:*",
-    "@nxt/rxe": "workspace:*"
+    "@nxt/compiler": "*",
+    "@nxt/media": "*",
+    "@nxt/rxe": "*"
   },
   "devDependencies": {
-    "@nxt/blocks": "workspace:*",
-    "@nxt/rbt": "workspace:*"
+    "@nxt/blocks": "*",
+    "@nxt/rbt": "*"
   }
 }

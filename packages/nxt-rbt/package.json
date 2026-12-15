@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@nxt/blocks": "workspace:*"
+    "@nxt/blocks": "*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2"

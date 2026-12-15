@@ -13,6 +13,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@nxt/transport": "workspace:*"
+    "@nxt/transport": "*"
   }
 }
